@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF7F2">
+  <meta name="description" content="面向自由插画师的极简委托进度、工时与试价工具，本地保存离线可用。">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="画笺">
+  <title>画笺 · 自由插画师委托进度台</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Single-line warm café studio header -->
+  <header class="topbar" id="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 17.5C5 14.5 7.2 12 10.5 11.2L17.8 4.5C18.5 3.8 19.6 3.9 20.1 4.7C20.6 5.4 20.4 6.4 19.7 7L12.8 13.7C11.9 16.9 9.5 19 6.5 19H5V17.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M4 20.5H19" stroke="#C87D55" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <h1 class="brand-title" data-i18n="brandTitle">画笺</h1>
+      </div>
+
+      <div class="topbar-utility">
+        <!-- Segmented currency control -->
+        <fieldset class="segmented" aria-label="Currency">
+          <legend class="visually-hidden" data-i18n="currencyLabel">币种切换</legend>
+          <label class="segmented-option">
+            <input type="radio" name="displayCurrency" value="RM" checked>
+            <span>RM</span>
+          </label>
+          <label class="segmented-option">
+            <input type="radio" name="displayCurrency" value="USD">
+            <span>USD</span>
+          </label>
+        </fieldset>
+
+        <!-- Segmented language control -->
+        <fieldset class="segmented" aria-label="Language">
+          <legend class="visually-hidden" data-i18n="languageLabel">语言切换</legend>
+          <label class="segmented-option">
+            <input type="radio" name="displayLang" value="zh" checked>
+            <span>中</span>
+          </label>
+          <label class="segmented-option">
+            <input type="radio" name="displayLang" value="en">
+            <span>EN</span>
+          </label>
+        </fieldset>
+
+        <button type="button" class="nav-link-btn" id="open-calc-btn" aria-controls="calc-drawer" aria-expanded="false">
+          <span data-i18n="calcButton">试价计算器</span>
+        </button>
+
+        <button type="button" class="nav-link-btn" id="open-backup-btn" aria-controls="backup-dialog">
+          <span data-i18n="backupButton">备份与设置</span>
+        </button>
+      </div>
+
+      <button type="button" class="btn-primary topbar-cta" id="open-add-btn">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span data-i18n="addCommission">新增委托</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container workspace">
+    <!-- SECTION 1: Today's Focus + Monthly Ledger Summary -->
+    <section class="focus-section" aria-labelledby="focus-heading">
+      <div class="focus-header">
+        <div class="focus-title-group">
+          <h2 id="focus-heading" data-i18n="todayFocus">今日聚焦</h2>
+          <p class="focus-date" id="today-date-text"></p>
+        </div>
+
+        <!-- Monthly ledger readout: typographic strip without nested box chrome -->
+        <dl class="monthly-ledger" aria-label="Monthly summary">
+          <div class="ledger-item">
+            <dt data-i18n="monthlyIncome">本月收入</dt>
+            <dd id="stat-income" class="tabular">RM 0</dd>
+          </div>
+          <div class="ledger-item">
+            <dt data-i18n="monthlyHours">累计工时</dt>
+            <dd id="stat-hours" class="tabular">0 h</dd>
+          </div>
+          <div class="ledger-item">
+            <dt data-i18n="monthlyRate">平均实得时薪</dt>
+            <dd id="stat-rate" class="tabular">--</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Top 3 most urgent non-waiting, non-delivered commissions -->
+      <div class="focus-grid" id="focus-list" aria-live="polite"></div>
+
+      <!-- Dedicated single-line waiting for client reply bar -->
+      <div class="waiting-strip" id="waiting-strip" aria-live="polite"></div>
+    </section>
+
+    <hr class="section-divider">
+
+    <!-- SECTION 2: Single-page commission ledger -->
+    <section class="ledger-section" aria-labelledby="ledger-heading">
+      <div class="ledger-header">
+        <div class="ledger-title-group">
+          <h2 id="ledger-heading" data-i18n="allCommissions">委托清单</h2>
+          <span class="ledger-meta" id="ledger-summary-text"></span>
+        </div>
+
+        <div class="ledger-actions">
+          <button type="button" class="text-action-btn" id="clear-sample-btn" hidden>
+            <span data-i18n="clearSample">清空示例数据</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="commission-list" id="commission-list"></div>
+
+      <!-- Empty state when all commissions are cleared -->
+      <div class="empty-desk" id="empty-desk" hidden>
+        <p class="empty-desk-title" data-i18n="emptyTitle">画桌上还没有委托</p>
+        <p class="empty-desk-desc" data-i18n="emptyDesc">点右上角「新增委托」，15 秒记下一笔新画稿。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <p class="footer-note" id="footer-target-note"></p>
+    <p class="footer-note" data-i18n="localOnlyNote">所有记录仅保存在当前浏览器本地，建议定期导出 JSON 备份。</p>
+  </footer>
+
+  <!-- MODAL 1: 15-Second Quick-Add / Edit Commission Dialog -->
+  <dialog id="commission-dialog" class="modal-dialog" closedby="any" aria-labelledby="commission-dialog-title">
+    <div class="modal-surface">
+      <div class="modal-head">
+        <h1 id="commission-dialog-title" class="modal-title" data-i18n="modalAddTitle">新增委托</h1>
+        <button type="button" class="icon-close-btn" id="close-commission-dialog" aria-label="关闭">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="commission-form" novalidate>
+        <input type="hidden" id="field-id" name="id">
+
+        <div class="form-section">
+          <div class="form-row-two">
+            <div class="field">
+              <label for="field-client" data-i18n="labelClient">客户昵称</label>
+              <input
+                type="text"
+                id="field-client"
+                name="client"
+                required
+                maxlength="60"
+                autocomplete="off"
+                placeholder="例如 Mochi_09"
+                data-i18n-placeholder="placeholderClient"
+                data-error="err-client"
+                autofocus
+              >
+              <div id="err-client" class="error-msg" data-i18n="errorClient">请填写客户昵称。</div>
+            </div>
+
+            <div class="field">
+              <label for="field-deadline" data-i18n="labelDeadline">截止日期</label>
+              <input
+                type="date"
+                id="field-deadline"
+                name="deadline"
+                required
+                data-error="err-deadline"
+              >
+              <div id="err-deadline" class="error-msg" data-i18n="errorDeadline">请选择截止日期。</div>
+            </div>
+          </div>
+
+          <div class="form-row-two">
+            <div class="field">
+              <label for="field-price" data-i18n="labelPrice">报价金额</label>
+              <div class="input-with-segment">
+                <input
+                  type="number"
+                  id="field-price"
+                  name="price"
+                  required
+                  min="1"
+                  step="any"
+                  inputmode="decimal"
+                  placeholder="350"
+                  data-error="err-price"
+                >
+                <fieldset class="inline-currency" aria-label="Quote currency">
+                  <label>
+                    <input type="radio" name="currency" value="RM" checked>
+                    <span>RM</span>
+                  </label>
+                  <label>
+                    <input type="radio" name="currency" value="USD">
+                    <span>USD</span>
+                  </label>
+                </fieldset>
+              </div>
+              <div id="err-price" class="error-msg" data-i18n="errorPrice">请输入大于 0 的报价金额。</div>
+            </div>
+
+            <div class="field">
+              <span class="field-label" id="source-group-label" data-i18n="labelSource">来源渠道</span>
+              <div class="source-segmented" role="radiogroup" aria-labelledby="source-group-label">
+                <label class="source-option">
+                  <input type="radio" name="source" value="VGen" checked>
+                  <span>VGen</span>
+                </label>
+                <label class="source-option">
+                  <input type="radio" name="source" value="推特">
+                  <span data-i18n="sourceTwitter">推特</span>
+                </label>
+                <label class="source-option">
+                  <input type="radio" name="source" value="小红书">
+                  <span data-i18n="sourceXhs">小红书</span>
+                </label>
+                <label class="source-option">
+                  <input type="radio" name="source" value="其他">
+                  <span data-i18n="sourceOther">其他</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="form-divider">
+
+        <div class="form-section form-section-optional">
+          <div class="field">
+            <label for="field-note">
+              <span data-i18n="labelNote">一句话需求备注</span>
+              <span class="optional-hint" data-i18n="optionalTag">选填</span>
+            </label>
+            <input
+              type="text"
+              id="field-note"
+              name="note"
+              maxlength="120"
+              autocomplete="off"
+              placeholder="半身插画、暖色调背景、需透明底 PNG"
+              data-i18n-placeholder="placeholderNote"
+            >
+          </div>
+
+          <div class="form-row-two">
+            <div class="field">
+              <label for="field-est-hours">
+                <span data-i18n="labelEstHours">预计工时 (小时)</span>
+                <span class="optional-hint" data-i18n="optionalTag">选填</span>
+              </label>
+              <input
+                type="number"
+                id="field-est-hours"
+                name="estHours"
+                min="0"
+                step="0.5"
+                inputmode="decimal"
+                placeholder="8"
+              >
+            </div>
+
+            <div class="field">
+              <label for="field-fee">
+                <span data-i18n="labelFee">平台抽成 (%)</span>
+                <span class="optional-hint" data-i18n="optionalTag">选填</span>
+              </label>
+              <input
+                type="number"
+                id="field-fee"
+                name="feePercent"
+                min="0"
+                max="95"
+                step="0.5"
+                inputmode="decimal"
+                value="0"
+                placeholder="0"
+              >
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="cancel-commission-btn" data-i18n="cancel">取消</button>
+          <button type="submit" class="btn-primary" id="save-commission-btn" data-i18n="saveCommission">保存委托</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- DRAWER: Pricing Calculator (Slide-over right dialog) -->
+  <dialog id="calc-drawer" class="drawer-dialog" closedby="any" aria-labelledby="calc-drawer-title">
+    <div class="drawer-sheet">
+      <div class="drawer-head">
+        <div>
+          <h1 id="calc-drawer-title" class="modal-title" data-i18n="calcTitle">试价计算器</h1>
+          <p class="drawer-subtitle" data-i18n="calcSubtitle">算清耗时与抽成，不接亏本单</p>
+        </div>
+        <button type="button" class="icon-close-btn" id="close-calc-btn" aria-label="关闭" autofocus>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- Quote Result Slip (Café receipt style) -->
+        <div class="quote-slip" aria-live="polite">
+          <span class="quote-slip-label" data-i18n="calcResultLabel">建议最低报价</span>
+          <div class="quote-slip-amount tabular" id="calc-min-quote">RM 304</div>
+          <dl class="quote-breakdown">
+            <div class="breakdown-row">
+              <dt data-i18n="calcTotalHours">含缓冲总工时</dt>
+              <dd id="calc-total-hours" class="tabular">9.6 h</dd>
+            </div>
+            <div class="breakdown-row">
+              <dt data-i18n="calcNetIncome">扣除抽成后实收</dt>
+              <dd id="calc-net-income" class="tabular">RM 288</dd>
+            </div>
+            <div class="breakdown-row">
+              <dt data-i18n="calcPlatformCut">平台抽成预扣</dt>
+              <dd id="calc-fee-amount" class="tabular">RM 16</dd>
+            </div>
+          </dl>
+        </div>
+
+        <form id="calc-form" class="calc-form" onsubmit="return false;">
+          <div class="field">
+            <label for="calc-rate" data-i18n="calcTargetRate">目标时薪</label>
+            <div class="input-with-segment">
+              <input type="number" id="calc-rate" min="1" step="1" value="30" inputmode="decimal">
+              <fieldset class="inline-currency" aria-label="Calculator currency">
+                <label>
+                  <input type="radio" name="calcCurrency" value="RM" checked>
+                  <span>RM</span>
+                </label>
+                <label>
+                  <input type="radio" name="calcCurrency" value="USD">
+                  <span>USD</span>
+                </label>
+              </fieldset>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="calc-hours" data-i18n="calcEstHours">预估绘制小时数 (h)</label>
+            <input type="number" id="calc-hours" min="0.5" step="0.5" value="8" inputmode="decimal">
+          </div>
+
+          <div class="form-row-two">
+            <div class="field">
+              <label for="calc-fee" data-i18n="calcFeePercent">平台费用 (%)</label>
+              <input type="number" id="calc-fee" min="0" max="90" step="1" value="5" inputmode="decimal">
+            </div>
+
+            <div class="field">
+              <label for="calc-buffer" data-i18n="calcBufferPercent">修改缓冲时间 (%)</label>
+              <input type="number" id="calc-buffer" min="0" max="200" step="5" value="20" inputmode="decimal">
+            </div>
+          </div>
+        </form>
+
+        <div class="drawer-footer">
+          <button type="button" class="btn-primary btn-full" id="calc-use-quote-btn" data-i18n="calcUseQuote">
+            用此报价新建委托
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 2: Backup (JSON Export/Import) & Studio Target Rate Settings -->
+  <dialog id="backup-dialog" class="modal-dialog modal-compact" closedby="any" aria-labelledby="backup-dialog-title">
+    <div class="modal-surface">
+      <div class="modal-head">
+        <h1 id="backup-dialog-title" class="modal-title" data-i18n="backupTitle">备份与时薪基准</h1>
+        <button type="button" class="icon-close-btn" id="close-backup-dialog" aria-label="关闭" autofocus>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="settings-block">
+        <h2 class="settings-subtitle" data-i18n="targetRateHeading">目标时薪提醒线</h2>
+        <p class="settings-desc" data-i18n="targetRateDesc">当某笔委托的实际时薪低于此值时，将以温和提示色提醒。</p>
+        <div class="form-row-two">
+          <div class="field">
+            <label for="setting-target-rm" data-i18n="targetRateRm">RM 目标时薪</label>
+            <input type="number" id="setting-target-rm" min="1" step="1" value="30" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="setting-target-usd" data-i18n="targetRateUsd">USD 目标时薪</label>
+            <input type="number" id="setting-target-usd" min="1" step="1" value="10" inputmode="decimal">
+          </div>
+        </div>
+        <div class="field">
+          <label for="setting-fx" data-i18n="fxRateLabel">统计换算汇率 (1 USD = ? RM)</label>
+          <input type="number" id="setting-fx" min="0.1" step="0.05" value="4.45" inputmode="decimal">
+        </div>
+      </div>
+
+      <hr class="form-divider">
+
+      <div class="settings-block">
+        <h2 class="settings-subtitle" data-i18n="jsonBackupHeading">本地数据备份</h2>
+        <p class="settings-desc" data-i18n="jsonBackupDesc">换设备或清理浏览器缓存前，可一键导出 JSON 备份文件。</p>
+        <div class="backup-actions-row">
+          <button type="button" class="btn-secondary" id="export-json-btn" data-i18n="exportJson">导出 JSON 备份</button>
+          <label class="btn-secondary file-import-label" for="import-json-input">
+            <span data-i18n="importJson">导入 JSON 恢复</span>
+            <input type="file" id="import-json-input" accept="application/json,.json" class="visually-hidden">
+          </label>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 3: Quick Time Log Dialog (for exact minutes / custom adjustment) -->
+  <dialog id="time-dialog" class="modal-dialog modal-compact" closedby="any" aria-labelledby="time-dialog-title">
+    <div class="modal-surface">
+      <div class="modal-head">
+        <h1 id="time-dialog-title" class="modal-title" data-i18n="logTimeTitle">记录工时</h1>
+        <button type="button" class="icon-close-btn" id="close-time-dialog" aria-label="关闭">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <p class="time-dialog-client" id="time-dialog-client"></p>
+
+      <div class="quick-hour-row">
+        <button type="button" class="btn-secondary quick-add-hour" data-minutes="30">+0.5h (30m)</button>
+        <button type="button" class="btn-secondary quick-add-hour" data-minutes="60">+1h (60m)</button>
+        <button type="button" class="btn-secondary quick-add-hour" data-minutes="120">+2h (120m)</button>
+      </div>
+
+      <form id="time-form" class="time-custom-form">
+        <input type="hidden" id="time-commission-id">
+        <div class="field">
+          <label for="time-minutes-input" data-i18n="customMinutesLabel">或直接输入本次绘制分钟数</label>
+          <div class="time-input-row">
+            <input
+              type="number"
+              id="time-minutes-input"
+              min="-600"
+              max="1440"
+              step="5"
+              placeholder="45"
+              inputmode="numeric"
+              autofocus
+            >
+            <button type="submit" class="btn-primary" data-i18n="addMinutesBtn">加上工时</button>
+          </div>
+          <span class="field-hint" data-i18n="customMinutesHint">输入负数（如 -30）可扣减误记工时</span>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Toast notification region -->
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <!-- Polite ARIA announcer for form validation -->
+  <div id="form-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>
